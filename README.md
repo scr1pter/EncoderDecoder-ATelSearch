@@ -1,0 +1,4 @@
+# EncoderDecoder-ATelSearch
+Hand-built Transformer (encoder for search, GPT-style decoder for generation) over ~1,200 astronomy telegrams. Contrastive training, custom BPE tokenizer, FastAPI web UI, deployed on AWS (S3 + SageMaker + EC2 + Lambda).
+
+ATelSearch is a semantic search and triage tool for The Astronomer's Telegram, built to learn how Transformers actually work — every component is hand-written in PyTorch using only nn.Linear, nn.Embedding, and nn.LayerNorm (no BERT, GPT, Llama, or torch.nn.Transformer). It includes a bidirectional encoder trained with contrastive InfoNCE loss for meaning-based search, find-similar, and multi-label subject classification, plus a causal decoder for retrieval-augmented text generation. Tokenization uses a from-scratch BPE implementation. Ships with a FastAPI web UI and a full AWS deployment kit (S3 for storage, SageMaker for training, EC2 for serving, Lambda for event-driven retraining).
