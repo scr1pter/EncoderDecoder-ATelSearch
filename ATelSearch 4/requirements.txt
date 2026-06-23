@@ -1,0 +1,9 @@
+# ATelSearch dependencies (CPU-friendly). Python 3.9+ recommended.
+# Install with:  pip install -r requirements.txt
+torch>=2.0
+numpy>=1.23
+
+# Web UI / API (used by app.py and '5 - WEB UI.command')
+fastapi>=0.110
+uvicorn[standard]>=0.27
+pydantic>=2.0

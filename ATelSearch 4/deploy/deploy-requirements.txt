@@ -1,0 +1,4 @@
+# Tools you run on YOUR laptop to drive the deployment (not on the server).
+# Install once:  pip install -r deploy-requirements.txt
+boto3>=1.34
+sagemaker>=2.220

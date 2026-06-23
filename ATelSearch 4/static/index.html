@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ATelSearch — semantic search for astronomy telegrams</title>
+<style>
+  :root{
+    --bg:#0b1020; --panel:#141a2e; --panel2:#1b2440; --line:#27304f;
+    --text:#e7ecf5; --muted:#9aa6c4; --accent:#6ea8fe; --accent2:#8b5cf6;
+    --good:#34d399; --warn:#fbbf24; --chip:#222d4d;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+       background:linear-gradient(180deg,#0b1020,#0d1428);color:var(--text);min-height:100vh}
+  header{padding:28px 20px 10px;text-align:center}
+  header h1{margin:0;font-size:26px;letter-spacing:.3px}
+  header h1 .dot{color:var(--accent)}
+  header p{margin:6px 0 0;color:var(--muted);font-size:14px}
+  .wrap{max-width:860px;margin:0 auto;padding:16px 18px 60px}
+  .tabs{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:18px 0}
+  .tab{padding:9px 16px;border-radius:999px;background:var(--panel);border:1px solid var(--line);
+       color:var(--muted);cursor:pointer;font-size:14px;transition:.15s}
+  .tab:hover{color:var(--text)}
+  .tab.active{background:var(--accent);color:#06122e;border-color:var(--accent);font-weight:600}
+  .tab.exp.active{background:var(--accent2);border-color:var(--accent2);color:#fff}
+  .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;margin-top:4px}
+  .row{display:flex;gap:10px;flex-wrap:wrap}
+  input,select,textarea{background:var(--panel2);border:1px solid var(--line);color:var(--text);
+       padding:11px 13px;border-radius:10px;font-size:15px;outline:none;width:100%}
+  input:focus,textarea:focus{border-color:var(--accent)}
+  textarea{resize:vertical;min-height:64px}
+  .grow{flex:1;min-width:160px}
+  button.go{background:var(--accent);color:#06122e;border:none;padding:11px 20px;border-radius:10px;
+       font-weight:600;font-size:15px;cursor:pointer;white-space:nowrap}
+  button.go:hover{filter:brightness(1.08)}
+  .filters{margin-top:10px;display:flex;gap:10px;flex-wrap:wrap}
+  .filters input,.filters select{max-width:200px}
+  .hint{color:var(--muted);font-size:13px;margin-top:10px}
+  .hint code{background:var(--panel2);padding:2px 6px;border-radius:6px;color:var(--accent)}
+  .results{margin-top:16px;display:flex;flex-direction:column;gap:12px}
+  .card{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:14px 16px}
+  .card .top{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+  .card .num{color:var(--accent);font-weight:600;font-size:13px}
+  .card .score{color:var(--good);font-size:12px;font-variant-numeric:tabular-nums}
+  .card .date{color:var(--muted);font-size:12px}
+  .card h3{margin:6px 0 8px;font-size:16px;line-height:1.35}
+  .card h3 a{color:var(--text);text-decoration:none}
+  .card h3 a:hover{color:var(--accent)}
+  .card .snip{color:var(--muted);font-size:13px;line-height:1.5;margin:0 0 10px}
+  .chips{display:flex;gap:6px;flex-wrap:wrap}
+  .chip{background:var(--chip);color:#bcd0ff;border:1px solid var(--line);font-size:11px;
+        padding:3px 9px;border-radius:999px}
+  .banner{font-size:12px;padding:8px 12px;border-radius:8px;margin-bottom:12px;
+          background:rgba(251,191,36,.1);border:1px solid rgba(251,191,36,.3);color:var(--warn)}
+  .pred{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+  .pred .chip{background:var(--accent);color:#06122e;font-weight:600;border:none;font-size:13px}
+  .bar{height:7px;background:var(--panel);border-radius:6px;overflow:hidden;margin-top:3px}
+  .bar > i{display:block;height:100%;background:linear-gradient(90deg,var(--accent),var(--accent2))}
+  .scorerow{margin:8px 0}
+  .scorerow .lab{display:flex;justify-content:space-between;font-size:12px;color:var(--muted)}
+  .muted{color:var(--muted)}
+  .spin{display:inline-block;width:15px;height:15px;border:2px solid var(--line);
+        border-top-color:var(--accent);border-radius:50%;animation:s .7s linear infinite;vertical-align:-3px}
+  @keyframes s{to{transform:rotate(360deg)}}
+  .status{font-size:12px;color:var(--muted);text-align:center;margin-top:8px}
+  .status b{color:var(--good)}
+  .status .off{color:#f87171}
+  footer{text-align:center;color:var(--muted);font-size:12px;padding:20px}
+</style>
+</head>
+<body>
+<header>
+  <h1>ATel<span class="dot">Search</span></h1>
+  <p>Semantic search over The Astronomer's Telegram — a from-scratch Transformer.</p>
+</header>
+
+<div class="wrap">
+  <div class="tabs">
+    <div class="tab active" data-tab="search">Search</div>
+    <div class="tab" data-tab="similar">Find similar</div>
+    <div class="tab" data-tab="classify">Subject tagging</div>
+    <div class="tab exp" data-tab="chat">Ask (experimental)</div>
+  </div>
+
+  <!-- SEARCH -->
+  <section id="search" class="panel">
+    <div class="row">
+      <input id="q" class="grow" placeholder="e.g. black hole X-ray binary in outburst" />
+      <button class="go" onclick="doSearch()">Search</button>
+    </div>
+    <div class="filters">
+      <input id="f-subject" placeholder="subject filter (e.g. X-ray)" />
+      <input id="f-from" placeholder="from YYYY-MM-DD" />
+      <input id="f-to" placeholder="to YYYY-MM-DD" />
+    </div>
+    <div class="hint">Try meaning, not keywords:
+      <code>exploding star in a nearby galaxy</code>,
+      <code>radio detection of a fast radio burst</code>.</div>
+    <div id="search-out" class="results"></div>
+  </section>
+
+  <!-- SIMILAR -->
+  <section id="similar" class="panel" style="display:none">
+    <div class="row">
+      <input id="sim-num" class="grow" placeholder="ATel number, e.g. 12340" />
+      <button class="go" onclick="doSimilar()">Find related</button>
+    </div>
+    <div class="hint">Finds other telegrams about the same object/event (e.g. follow-ups).</div>
+    <div id="similar-out" class="results"></div>
+  </section>
+
+  <!-- CLASSIFY -->
+  <section id="classify" class="panel" style="display:none">
+    <textarea id="clf-text" placeholder="Paste a telegram body or describe an observation..."></textarea>
+    <div class="row" style="margin-top:10px">
+      <button class="go" onclick="doClassify()">Predict subjects</button>
+    </div>
+    <div id="classify-out" class="results"></div>
+  </section>
+
+  <!-- CHAT -->
+  <section id="chat" class="panel" style="display:none">
+    <div class="banner">⚠ Experimental. The retrieved telegrams below are real and trustworthy.
+      The generated text is a small from-scratch decoder — it may be inaccurate.</div>
+    <div class="row">
+      <input id="chat-q" class="grow" placeholder="Ask about an event, e.g. a bright new X-ray transient" />
+      <button class="go" onclick="doChat()">Ask</button>
+    </div>
+    <div class="filters">
+      <label class="muted" style="font-size:13px">temp
+        <input id="chat-temp" type="number" step="0.05" value="0.85" style="width:90px"/></label>
+    </div>
+    <div id="chat-out" class="results"></div>
+  </section>
+
+  <div id="status" class="status">checking models…</div>
+</div>
+
+<footer>ATelSearch · encoder (search) + decoder (generation), both built from scratch.</footer>
+
+<script>
+const $ = s => document.querySelector(s);
+
+// ---- tabs ----
+document.querySelectorAll('.tab').forEach(t=>{
+  t.onclick=()=>{
+    document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
+    t.classList.add('active');
+    ['search','similar','classify','chat'].forEach(id=>{
+      $('#'+id).style.display = (id===t.dataset.tab)?'block':'none';
+    });
+  };
+});
+
+function chips(arr){return `<div class="chips">${(arr||[]).map(s=>`<span class="chip">${esc(s)}</span>`).join('')}</div>`;}
+function esc(s){return (s||'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+
+function card(h){
+  return `<div class="card">
+    <div class="top">
+      <span class="num">${esc(h.number)}</span>
+      <span class="score">score ${h.score}</span>
+    </div>
+    <div class="date">${esc(h.date)}</div>
+    <h3><a href="${h.url}" target="_blank" rel="noopener">${esc(h.title)}</a></h3>
+    <p class="snip">${esc(h.snippet)}…</p>
+    ${chips(h.subjects)}
+  </div>`;
+}
+function loading(el){el.innerHTML=`<div class="status"><span class="spin"></span> working…</div>`;}
+async function getJSON(u,opt){const r=await fetch(u,opt);return r.json();}
+
+// ---- search ----
+async function doSearch(){
+  const q=$('#q').value.trim(); if(!q)return;
+  const out=$('#search-out'); loading(out);
+  const p=new URLSearchParams({q,k:8});
+  if($('#f-subject').value.trim())p.set('subject',$('#f-subject').value.trim());
+  if($('#f-from').value.trim())p.set('date_from',$('#f-from').value.trim());
+  if($('#f-to').value.trim())p.set('date_to',$('#f-to').value.trim());
+  const d=await getJSON('/api/search?'+p.toString());
+  if(d.error){out.innerHTML=`<div class="banner">${d.error}</div>`;return;}
+  if(!d.results.length){out.innerHTML=`<div class="status">No telegrams match.</div>`;return;}
+  out.innerHTML=d.results.map(card).join('');
+}
+$('#q').addEventListener('keydown',e=>{if(e.key==='Enter')doSearch();});
+
+// ---- similar ----
+async function doSimilar(){
+  const n=$('#sim-num').value.trim(); if(!n)return;
+  const out=$('#similar-out'); loading(out);
+  const d=await getJSON('/api/similar?number='+encodeURIComponent(n)+'&k=8');
+  if(d.error){out.innerHTML=`<div class="banner">${d.error}</div>`;return;}
+  out.innerHTML=`<div class="muted" style="font-size:13px;margin-bottom:6px">Related to ${esc(d.seed.number)}: ${esc(d.seed.title)}</div>`
+    + d.results.map(card).join('');
+}
+$('#sim-num').addEventListener('keydown',e=>{if(e.key==='Enter')doSimilar();});
+
+// ---- classify ----
+async function doClassify(){
+  const text=$('#clf-text').value.trim(); if(!text)return;
+  const out=$('#classify-out'); loading(out);
+  const d=await getJSON('/api/classify',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({text})});
+  if(d.error){out.innerHTML=`<div class="banner">${d.error}</div>`;return;}
+  let html=`<div class="card"><div class="muted" style="font-size:13px">Predicted subjects</div>
+    <div class="pred">${d.predicted.map(t=>`<span class="chip">${esc(t)}</span>`).join('')}</div>`;
+  html+=d.scores.map(s=>`<div class="scorerow"><div class="lab"><span>${esc(s.tag)}</span><span>${s.score.toFixed(2)}</span></div>
+    <div class="bar"><i style="width:${Math.round(s.score*100)}%"></i></div></div>`).join('');
+  html+=`</div>`;
+  out.innerHTML=html;
+}
+
+// ---- chat ----
+async function doChat(){
+  const q=$('#chat-q').value.trim(); if(!q)return;
+  const out=$('#chat-out'); loading(out);
+  const temp=parseFloat($('#chat-temp').value)||0.85;
+  const d=await getJSON('/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({question:q,temperature:temp})});
+  if(d.error){out.innerHTML=`<div class="banner">${d.error} — train the decoder first.</div>`;return;}
+  let html='';
+  if(d.sources&&d.sources.length){
+    html+=`<div class="muted" style="font-size:13px;margin:4px 0">Retrieved telegrams (real, trustworthy):</div>`;
+    html+=d.sources.map(card).join('');
+  }
+  html+=`<div class="card"><div class="muted" style="font-size:13px">Model-generated draft
+    <span style="color:var(--warn)">· experimental, may be inaccurate</span></div>
+    <p class="snip" style="color:var(--text);margin-top:8px">${esc(d.generated)}</p></div>`;
+  out.innerHTML=html;
+}
+$('#chat-q').addEventListener('keydown',e=>{if(e.key==='Enter')doChat();});
+
+// ---- health ----
+(async()=>{
+  try{
+    const h=await getJSON('/api/health');
+    const on=b=>b?'<b>on</b>':'<span class="off">off</span>';
+    $('#status').innerHTML=`models — search: ${on(h.encoder)} · tagging: ${on(h.classifier)} · chat: ${on(h.decoder)} · ${h.telegrams} telegrams · ${h.device}`;
+  }catch(e){$('#status').textContent='could not reach API';}
+})();
+</script>
+</body>
+</html>
